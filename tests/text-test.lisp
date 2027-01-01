@@ -79,6 +79,27 @@
         (ok (eql 4 (field constants "threads")))
         (ok (equal "hello:other" (field constants "entry")))))))
 
+(deftest a-function-that-saves-the-world
+  (with-fixture (dir bundle)
+    (flet ((constants (&rest options)
+             (constant (tree-file-string
+                        (stage-application (application dir) (apply #'make-pwa-backend options))
+                        "worker.js"))))
+      (ok (eq :null (field (constants) "save")) "there is none")
+      (write-file dir "bundle/bundle.sexp"
+                  (manifest-text :keep-functions '("hello:start" "hello:entry" "hello:save")))
+      (ok (equal "hello:save" (field (constants) "save")))
+      (ok (equal "hello:start" (field (constants :save-function "hello:start") "save")))
+      (ok (equal '(:function-not-kept)
+                 (kinds (application dir) (make-pwa-backend :save-function "hello:dump"))))
+      (testing "a saved world belongs to one build"
+        (let ((build (field (constants) "build")))
+          (ok (= 16 (length build)))
+          (ok (equal build (field (constants) "build")))
+          (ng (equal build (field (constants :theme-color "#000000") "build")))
+          (write-file dir "bundle/app.mir" "another world")
+          (ng (equal build (field (constants) "build"))))))))
+
 (deftest the-service-worker
   (let ((app (make-application :name "hello" :version "1"))
         (tree (make-install-tree)))
