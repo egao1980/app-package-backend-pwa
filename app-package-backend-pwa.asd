@@ -1,5 +1,5 @@
 (defsystem "app-package-backend-pwa"
-  :version "0.2.0"
+  :version "0.3.0"
   :description "app-package-protocol backend: an installable web application that runs a Lisp image in a web worker and starts offline"
   :author "Nikolai Matiushev"
   :license "MIT"

@@ -6,6 +6,11 @@
 //   const { value } = await lisp.ready;                // what the start function returned
 //   const answer = await lisp.call('greet', { name }); // an operation of js-bridge-protocol
 //
+// What a worker has to own, such as a canvas it draws on, is moved to it. A worker script of
+// the application takes it with pwaWorker.ontransfer, and pwaWorker.post goes to lisp.onpost:
+//
+//   pwa.start(config, { transfer: () => ({ canvas: element.transferControlToOffscreen() }) });
+//
 // When the application has a save function, a world it saved is kept in the browser and
 // started in place of the shipped one:
 //
@@ -52,7 +57,7 @@ globalThis.pwa = (() => {
     }
   }
 
-  function start(config = {}, { savedWorld = true } = {}) {
+  function start(config = {}, { savedWorld = true, transfer = null } = {}) {
     const calls = new Map(); // id -> { resolve, reject, message }, those without an answer
     let nextId = 1;
     let begun;
@@ -133,16 +138,18 @@ globalThis.pwa = (() => {
     // One page has the saved world. Its lock goes with it at once, while the files of a worker
     // that was ended in a computation stay locked for some seconds.
     const alone = new Promise((resolve) => {
-      if (!navigator.locks) { resolve(true); return; }
+      if (!PWA.saves || !navigator.locks) { resolve(true); return; }
       navigator.locks.request(`saved-world ${new URL('.', location.href).pathname}`, { signal: AbortSignal.timeout(500) },
         () => { resolve(true); return new Promise(() => {}); }).catch(() => resolve(false));
     });
     const begin = async (skip) => {
       started = false;
+      let moved = null; // asked for again for each worker: what was moved is gone
+      try { moved = transfer?.() ?? null; } catch (error) { fail(`The page could not hand over what Lisp needs: ${error.message}`); return; }
       worker = new Worker('worker.js');
       worker.onmessage = receive;
       worker.onerror = (event) => fail(`The worker did not load: ${event.message || 'worker.js or a file it loads is missing'}`);
-      worker.postMessage({ start: config, skip, alone: await alone });
+      worker.postMessage({ start: config, moved, skip, alone: await alone }, Object.values(moved ?? {}));
       started = true;
       for (const { message } of calls.values()) worker.postMessage(message);
     };

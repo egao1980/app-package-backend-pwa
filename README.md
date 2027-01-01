@@ -86,6 +86,19 @@ await lisp.ready;
 const answer = await lisp.call('greet', { name: 'Ada' });
 ```
 
+What the worker has to own, such as a canvas that Lisp draws on, is moved to it. A script of `:worker-scripts` takes it, and can post to the page too:
+
+```js
+// the page
+const lisp = pwa.start({}, { transfer: () => ({ canvas: element.transferControlToOffscreen() }) });
+lisp.onpost = ({ note }) => { … };
+// the worker script, here for canvas-backend-html and ui-backend-rendered-html
+pwaWorker.ontransfer = ({ canvas }) => htmlCanvas.attach('main', canvas); // before the world starts
+renderedUi.install(jsBridge, (note) => pwaWorker.post({ note }));
+```
+
+`transfer` is called again when a saved world did not start and a second worker takes over. What was moved is gone then: give a new canvas in place of the old one.
+
 The world keeps the name of its work directory. Give a `:work` outside your home directory, or your user name is in what you publish.
 
 An `index.html`, `worker.js`, `favicon.ico` or icon of your own among the payloads is used in place of the generated one. Your page has to link `manifest.webmanifest` and load `pwa.js`.
@@ -143,7 +156,7 @@ pwa.start({}, { savedWorld: false }); // the shipped world, this time
 | `:entry-function`, `:start-function`, `:save-function` | the kept functions named `entry`, `start` and `save` | what the worker calls |
 | `:short-name`, `:language`, `:display`, `:theme-color`, `:background-color`, `:start-url` | display name, `"en"`, `:standalone`, white, white, `"./"` | manifest and page |
 | `:styles`, `:scripts` | none | files the generated page loads |
-| `:worker-scripts` | none | files the worker loads before the world |
+| `:worker-scripts` | none | files the worker loads before the world, after the JavaScript of the Lisp systems. They have `pwaWorker.ontransfer` and `pwaWorker.post` |
 | `:update-notice` | an English sentence | `NIL`: say nothing, only the `pwa-update` event |
 | `:file-extensions` | none | `(("text/csv" ".csv"))`: the files of the desktop entry's media types |
 | `:threads` | none | a number: use `miser-worker-threads` |
