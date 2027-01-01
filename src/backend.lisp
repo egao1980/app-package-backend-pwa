@@ -21,6 +21,7 @@
 (defclass pwa-backend (package-backend)
   ((entry-function :initarg :entry-function :reader pwa-backend-entry-function)
    (start-function :initarg :start-function :reader pwa-backend-start-function)
+   (save-function :initarg :save-function :reader pwa-backend-save-function)
    (short-name :initarg :short-name :reader pwa-backend-short-name)
    (language :initarg :language :reader pwa-backend-language)
    (display :initarg :display :reader pwa-backend-display)
@@ -39,8 +40,8 @@
    (archive :initarg :archive :reader pwa-backend-archive))
   (:documentation "Writes installable web applications. See MAKE-PWA-BACKEND."))
 
-(defun make-pwa-backend (&key entry-function start-function short-name (language "en")
-                           (display :standalone) (theme-color "#ffffff")
+(defun make-pwa-backend (&key entry-function start-function save-function short-name
+                           (language "en") (display :standalone) (theme-color "#ffffff")
                            (background-color "#ffffff") (start-url "./")
                            styles scripts worker-scripts
                            (update-notice "A new version is ready. It starts when all tabs and windows of this application have been closed.")
@@ -51,7 +52,10 @@ Their program is a world of cl-repo bundle --target emscripten/wasm32.
 
 ENTRY-FUNCTION, such as \"my-app:entry\", takes the text of each message and returns the
 answer; START-FUNCTION is called once with the path of the first configuration file, or
-\"\". By default they are the functions ENTRY and START among the world's kept ones.
+\"\". SAVE-FUNCTION writes the running world to the file whose path it gets, and returns
+\"\" or why it did not; the page can then keep that world in the browser. By default they
+are the functions ENTRY, START and SAVE among the world's kept ones, and without the last
+no world is saved.
 
 STYLES, SCRIPTS: files of the application for the generated page. WORKER-SCRIPTS: files
 that the worker loads before the world, for JavaScript functions that Lisp calls.
@@ -68,6 +72,7 @@ unknown type. PRECOMPRESSED, a list of :gzip and :br, adds compressed copies, fo
 that serves them. ARCHIVE is :zip, or NIL for a directory."
   (check-type entry-function (or null string))
   (check-type start-function (or null string))
+  (check-type save-function (or null string))
   (check-type short-name (or null string))
   (check-type language string)
   (check-type display (member :standalone :minimal-ui :fullscreen :browser))
@@ -86,6 +91,7 @@ that serves them. ARCHIVE is :zip, or NIL for a directory."
   (make-instance 'pwa-backend
                  :architecture "wasm32"
                  :entry-function entry-function :start-function start-function
+                 :save-function save-function
                  :short-name short-name :language language :display display
                  :theme-color theme-color :background-color background-color
                  :start-url start-url :styles styles :scripts scripts

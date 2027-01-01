@@ -90,6 +90,43 @@ The world keeps the name of its work directory. Give a `:work` outside your home
 
 An `index.html`, `worker.js`, `favicon.ico` or icon of your own among the payloads is used in place of the generated one. Your page has to link `manifest.webmanifest` and load `pwa.js`.
 
+## Saved worlds
+
+A person can keep the running image in the browser and go on with it after a reload, offline too. The application has a third kept function, `save`:
+
+```lisp
+;; :keep-functions ("my-app:start" "my-app:entry" "my-app:save")
+(defun save (path)                    ; called between two messages
+  (miser-exe:save-the-world path)
+  "")                                 ; or a text that says why it cannot be saved now
+```
+
+```js
+const lisp = pwa.start();             // starts the saved world when there is one
+await lisp.ready;
+lisp.saved;                           // { state: 'started', savedAt: '2027-01-01T12:30:00.000Z', bytes: 8288856, problem: null }
+await lisp.saveWorld();               // the new lisp.saved; an Error says why it was not saved
+await lisp.forgetWorld();
+pwa.start({}, { savedWorld: false }); // the shipped world, this time
+```
+
+| `lisp.saved.state` | |
+|---|---|
+| `none` | nothing is saved |
+| `started` | this world started from the saved one |
+| `saved` | this world was saved since it started |
+| `kept` | there is a saved world, and the page asked for the shipped one |
+| `other-build` | the saved one belongs to another build. The shipped one started |
+| `broken` | the saved one did not start, `problem` says why. The shipped one started, in a new worker |
+| `in-use` | another tab has the saved world. This one started the shipped one and cannot save |
+| `unavailable` | the browser keeps no files here, as in some private windows |
+
+- **The start function is called in a saved world too.** Threads, timers, open calls to JavaScript and the files of the VM are not in it. Save with the global variables of `js-bridge-protocol` and `event-protocol` set to `NIL`, so that `start` makes their values anew. [`harness/web-worker-repl`](https://github.com/egao1980/cl-stack-demos/tree/main/harness/web-worker-repl) does.
+- **One build.** Any other content of the package's files is another build, because a world fits one virtual machine and one set of scripts.
+- **A cut-off save** leaves the old world: the new one goes into a second file, and counts once it is complete. So the browser needs room for two.
+- **A world that hangs at its start** is not found out. The page can offer a button that starts again with `savedWorld: false`.
+- It is packed with gzip, in the origin private file system, and is sent nowhere. `saveWorld` asks the browser to make the storage persistent; otherwise it may delete it when it needs room.
+
 ## Roles
 
 | Payload role | Goes to | Kept for a start with no network |
@@ -103,7 +140,7 @@ An `index.html`, `worker.js`, `favicon.ico` or icon of your own among the payloa
 
 | Option | Default | |
 |---|---|---|
-| `:entry-function`, `:start-function` | the kept functions named `entry` and `start` | what the worker calls |
+| `:entry-function`, `:start-function`, `:save-function` | the kept functions named `entry`, `start` and `save` | what the worker calls |
 | `:short-name`, `:language`, `:display`, `:theme-color`, `:background-color`, `:start-url` | display name, `"en"`, `:standalone`, white, white, `"./"` | manifest and page |
 | `:styles`, `:scripts` | none | files the generated page loads |
 | `:worker-scripts` | none | files the worker loads before the world |

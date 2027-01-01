@@ -90,10 +90,13 @@ which nothing is cut off has 4/5 of the SIZE as its diameter."
                  (add-missing path (lambda ()
                                      (icon-octets icon-set size purpose backend)))))
       (add-missing "favicon.ico" (lambda () (favicon icon-set)))
-      (add-missing "worker.js" (lambda () (worker-script application backend)))
-      (add-missing "index.html" (lambda () (index-page application backend))))
-    (tree-add-file tree "manifest.webmanifest" (web-manifest application backend))
-    (tree-add-file tree "pwa.js" (page-script backend))
+      (add-missing "index.html" (lambda () (index-page application backend)))
+      (tree-add-file tree "manifest.webmanifest" (web-manifest application backend))
+      (tree-add-file tree "pwa.js" (page-script backend))
+      ;; The digest of all that is there by now names the build for a saved world.
+      (add-missing "worker.js"
+                   (lambda ()
+                     (worker-script application backend (build-digest tree)))))
     (tree-add-file tree "sw.js" (service-worker application tree))
     (add-compressed-copies tree (pwa-backend-precompressed backend))
     tree))

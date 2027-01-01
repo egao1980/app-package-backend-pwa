@@ -67,6 +67,9 @@ or NIL when the entry point runs something else."
 (defun start-function (bundle backend)
   (kept-function "start" (pwa-backend-start-function backend) bundle))
 
+(defun save-function (bundle backend)
+  (kept-function "save" (pwa-backend-save-function backend) bundle))
+
 ;;; JavaScript. The files are fixed; what differs is one constant in front of them.
 
 (defun web-file (name)
@@ -96,9 +99,10 @@ or NIL when the entry point runs something else."
       "miser-worker-threads.js"
       (find-if (lambda (path) (ends-with ".js" path)) (getf bundle :vm))))
 
-(defun worker-script (application backend)
+(defun worker-script (application backend &optional build)
   "The text of worker.js: it loads the virtual machine, the JavaScript of the Lisp systems
-and the application's own, then the world, and passes messages."
+and the application's own, then the world, and passes messages. BUILD, a string, names the
+build: only the same one starts a world that was saved in the browser."
   (let ((bundle (world-bundle application backend)))
     (with-constant "APP"
       `(("scripts" . ,(json-array (list* (virtual-machine-script bundle backend)
@@ -108,6 +112,8 @@ and the application's own, then the world, and passes messages."
         ("configuration" . ,(json-array (configuration-paths application backend)))
         ("start" . ,(or (start-function bundle backend) :null))
         ("entry" . ,(or (entry-function bundle backend) :null))
+        ("save" . ,(or (save-function bundle backend) :null))
+        ("build" . ,(or build :null))
         ("threads" . ,(or (pwa-backend-threads backend) :null)))
       *worker-script*)))
 
@@ -128,15 +134,18 @@ and the application's own, then the world, and passes messages."
                            collect (digest (tree-entry-octets (tree-entry tree path)))
                            collect path))))))
 
+(defun build-digest (tree)
+  "What names the content of the files of TREE that are kept."
+  (subseq (files-digest tree (kept-paths tree)) 0 16))
+
 (defun service-worker (application tree)
   "The text of sw.js for the files of TREE, an install tree. Its cache is named after
 their digest: another content is another service worker."
-  (let ((paths (kept-paths tree)))
-    (with-constant "BUILD"
-      `(("name" . ,(application-name application))
-        ("digest" . ,(subseq (files-digest tree paths) 0 16))
-        ("files" . ,(json-array paths)))
-      *service-worker*)))
+  (with-constant "BUILD"
+    `(("name" . ,(application-name application))
+      ("digest" . ,(build-digest tree))
+      ("files" . ,(json-array (kept-paths tree))))
+    *service-worker*))
 
 ;;; The manifest
 

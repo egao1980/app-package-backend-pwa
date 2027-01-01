@@ -19,8 +19,7 @@
 
 (defun function-problems (application bundle backend)
   (let ((kept (getf bundle :keep-functions))
-        (entry (entry-function bundle backend))
-        (start (start-function bundle backend)))
+        (entry (entry-function bundle backend)))
     (flet ((not-kept (function)
              (when (and function (not (member function kept :test #'string-equal)))
                (problem :function-not-kept application
@@ -32,7 +31,8 @@
                          "none of the functions that the world keeps is called ENTRY, and ~
                           the backend has no :entry-function"))
               (not-kept entry)
-              (not-kept start)))))
+              (not-kept (start-function bundle backend))
+              (not-kept (save-function bundle backend))))))
 
 (defun worker-problems (application bundle backend paths)
   (flet ((missing (path control &rest arguments)
