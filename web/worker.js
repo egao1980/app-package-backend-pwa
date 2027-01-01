@@ -1,8 +1,9 @@
 // worker.js -- The Lisp side of the page: a web worker with Miser's virtual machine and the
 // application's world. app-package-backend-pwa writes APP, above these lines.
 //
-// From the page:   { start: config, skip, alone } first, then { call: text }, the text of a
-//                  message for Lisp; { save: id } and { forget: id } for the saved world.
+// From the page:   { start: config, moved, skip, alone } first, MOVED what the page's transfer
+//                  function gave; then { call: text }, the text of a message for Lisp;
+//                  { save: id } and { forget: id } for the saved world.
 // To the page:     { ready: { value, memoryMiB } } once, VALUE from the application's start
 //                  function; { answer: text }; { post: value } for what Lisp says with the
 //                  JavaScript function "page.post"; { log: record }; { failed: reason }.
@@ -11,11 +12,18 @@
 //                  world does not start: the page then ends this worker and starts another.
 'use strict';
 
+let held = null; // while a saved world starts: its posts, which nobody gets if it fails
+
+// For the application's own worker scripts.
+globalThis.pwaWorker = {
+  post(value) { if (held) held.push(value); else postMessage({ post: value }); }, // to lisp.onpost
+  ontransfer: null, // a function of what the page moved here, called before the world starts
+};
+
 importScripts(...APP.scripts);
 
-let held = null; // while a saved world starts: its posts, which nobody gets if it fails
 jsBridge.register('page.post', (value) => {
-  if (held) held.push(value); else postMessage({ post: value });
+  pwaWorker.post(value);
   return null;
 });
 
@@ -187,7 +195,11 @@ function keep(id, work) {
 
 // ALONE: no other tab has the saved world. SKIP: start the shipped world, though there is a
 // saved one: true, or why, when that one did not start.
-async function start({ start: config, skip, alone }) {
+async function start({ start: config, moved, skip, alone }) {
+  if (moved) {
+    if (!pwaWorker.ontransfer) throw new Error('the page moved something here, and no worker script sets pwaWorker.ontransfer');
+    await pwaWorker.ontransfer(moved);
+  }
   if (APP.save) {
     saved = await SavedWorld.open(alone);
     if (saved.state === 'kept' && !skip) saved.state = 'started';

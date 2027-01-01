@@ -123,10 +123,30 @@
           (ok (not (equal digest (digest-with "new.js" "")))))))))
 
 (deftest the-page-script
-  (ok (search "new version" (field (constant (page-script (make-pwa-backend))) "updateNotice")))
-  (let ((constants (constant (page-script (make-pwa-backend :update-notice nil :threads 2)))))
-    (ok (eq :null (field constants "updateNotice")))
-    (ok (eq t (field constants "threads")))))
+  (with-fixture (dir bundle)
+    (flet ((constants (&rest options)
+             (constant (page-script (application dir) (apply #'make-pwa-backend options)))))
+      (ok (search "new version" (field (constants) "updateNotice")))
+      (ok (eq nil (field (constants) "saves")))
+      (ok (eq t (field (constants :save-function "hello:start") "saves")))
+      (let ((constants (constants :update-notice nil :threads 2)))
+        (ok (eq :null (field constants "updateNotice")))
+        (ok (eq t (field constants "threads")))))))
+
+(defun node-there-p ()
+  (ignore-errors (zerop (nth-value 2 (uiop:run-program '("node" "--version")
+                                                       :ignore-error-status t)))))
+
+(deftest the-scripts-under-node
+  (if (node-there-p)
+      (multiple-value-bind (output errors status)
+          (uiop:run-program
+           (list "node" (uiop:native-namestring
+                         (asdf:system-relative-pathname "app-package-backend-pwa"
+                                                        "tests/scripts-test.js")))
+           :output :string :error-output :string :ignore-error-status t)
+        (ok (zerop status) (format nil "~a~a" output errors)))
+      (skip "no Node.js here")))
 
 (deftest the-headers
   (ok (equal '(("Cache-Control" . "no-cache")) (response-headers (make-pwa-backend))))

@@ -117,11 +117,12 @@ build: only the same one starts a world that was saved in the browser."
         ("threads" . ,(or (pwa-backend-threads backend) :null)))
       *worker-script*)))
 
-(defun page-script (backend)
+(defun page-script (application backend)
   "The text of pwa.js, the page's side of the worker and of the service worker."
   (with-constant "PWA"
     `(("updateNotice" . ,(or (pwa-backend-update-notice backend) :null))
-      ("threads" . ,(if (pwa-backend-threads backend) t nil)))
+      ("threads" . ,(if (pwa-backend-threads backend) t nil))
+      ("saves" . ,(if (save-function (world-bundle application backend) backend) t nil)))
     *page-script*))
 
 (defun files-digest (tree paths)

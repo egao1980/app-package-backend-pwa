@@ -92,7 +92,7 @@ which nothing is cut off has 4/5 of the SIZE as its diameter."
       (add-missing "favicon.ico" (lambda () (favicon icon-set)))
       (add-missing "index.html" (lambda () (index-page application backend)))
       (tree-add-file tree "manifest.webmanifest" (web-manifest application backend))
-      (tree-add-file tree "pwa.js" (page-script backend))
+      (tree-add-file tree "pwa.js" (page-script application backend))
       ;; The digest of all that is there by now names the build for a saved world.
       (add-missing "worker.js"
                    (lambda ()
